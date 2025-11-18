@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="et">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ussimäng!</title>
+<style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #ffe4f1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    color: #d80073;
+}
+h1 {
+    margin: 5px;
+    font-size: 2.2rem;
+    text-align: center;
+}
+.desc {
+    text-align: center;
+    font-size: 1rem;
+    margin-bottom: 10px;
+}
+#startBtn {
+    padding: 10px 25px;
+    background: #ff7bbd;
+    color: white;
+    border: none;
+    border-radius: 10px;
+    font-size: 1rem;
+    margin-bottom: 10px;
+}
+#startBtn:active { transform: scale(0.95); }
+#gameArea {
+    width: 90vw;
+    max-width: 400px;
+    height: 90vw;
+    max-height: 400px;
+    background: #ffc6de;
+    border: 4px solid #ff7bbd;
+    border-radius: 10px;
+    position: relative;
+    overflow: hidden;
+}
+#scoreboard {
+    margin-top: 5px;
+    font-size: 1.1rem;
+    text-align: center;
+}
+.snake-head {
+    border-radius: 50%;
+    background-color: #ff5aa9;
+    border: 3px solid #d80073;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    position: absolute;
+    box-sizing: border-box;
+}
+.eye {
+    width: 20%;
+    height: 20%;
+    background: white;
+    border-radius: 50%;
+    position: absolute;
+    top: 25%;
+}
+.eye.left { left: 25%; }
+.eye.right { right: 25%; }
+.pupil {
+    width: 50%;
+    height: 50%;
+    background: black;
+    border-radius: 50%;
+    position: absolute;
+    top: 25%;
+    left: 25%;
+}
+.smile {
+    width: 60%;
+    height: 20%;
+    border-bottom: 3px solid white;
+    border-radius: 0 0 50% 50%;
+    position: absolute;
+    bottom: 20%;
+    left: 20%;
+}
+.snake-body {
+    background: #ff94c4;
+    border-radius: 50%;
+    border: 2px solid #ff5aa9;
+    position: absolute;
+    box-sizing: border-box;
+}
+.apple {
+    width: 100%;
+    height: 100%;
+    background-image: url("data:image/svg+xml;utf8,\
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'>\
+<circle cx='50' cy='60' r='28' fill='red'/>\
+<circle cx='70' cy='55' r='23' fill='red'/>\
+<rect x='48' y='20' width='6' height='15' fill='brown'/>\
+<path d='M50 20 Q30 10 35 28' fill='green'/>\
+</svg>");
+    background-size: cover;
+    border-radius: 50%;
+    position: absolute;
+}
+.controls {
+    margin-top: 15px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+}
+.row { display: flex; gap: 10px; }
+.btn {
+    width: 50px; height: 50px;
+    background: #ff7bbd;
+    color: white;
+    font-size: 1.8rem;
+    border-radius: 10px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    user-select: none;
+}
+</style>
+</head>
+<body>
+<h1>Ussimäng!</h1>
+<div class="desc">Kogu nii palju maitsvaid õunu kui võimalik. Uss on näljane 🍎</div>
+<button id="startBtn" onclick="startGame()">ALUSTA</button>
+<div id="gameArea"></div>
+<div id="scoreboard">
+    Punktid: <span id="score">0</span><br>
+    Parim skoor: <span id="best">0</span>
+</div>
+<div class="controls">
+    <div class="row"><div class="btn" onclick="changeDir('UP')">▲</div></div>
+    <div class="row">
+        <div class="btn" onclick="changeDir('LEFT')">◀</div>
+        <div class="btn" onclick="changeDir('DOWN')">▼</div>
+        <div class="btn" onclick="changeDir('RIGHT')">▶</div>
+    </div>
+</div>
+
+<script>
+const game = document.getElementById("gameArea");
+const scoreEl = document.getElementById("score");
+const bestEl = document.getElementById("best");
+
+let best = localStorage.getItem("bestscore") || 0;
+bestEl.textContent = best;
+
+let grid = 20, cell;
+let snake, apples, dx, dy, score, interval;
+
+function updateCell() { cell = game.clientWidth / grid; }
+updateCell();
+window.addEventListener("resize", updateCell);
+
+function startGame() {
+    snake = [{ x: 10, y: 10 }];
+    dx = 1; dy = 0;
+    score = 0;
+    scoreEl.textContent = 0;
+    apples = [];
+    for(let i=0;i<5;i++) apples.push(newApple());
+    if(interval) clearInterval(interval);
+    interval = setInterval(tick, 180);
+}
+
+function newApple() {
+    const free = [];
+    for (let x = 0; x < grid; x++)
+        for (let y = 0; y < grid; y++)
+            if (!snake.some(s => s.x===x && s.y===y) && !apples.some(a=>a.x===x&&a.y===y))
+                free.push({x,y});
+    return free[Math.floor(Math.random()*free.length)];
+}
+
+function draw() {
+    game.innerHTML = "";
+
+    // Õunad
+    apples.forEach(a=>{
+        const el=document.createElement("div");
+        el.className="apple";
+        el.style.width=el.style.height=cell+"px";
+        el.style.left=a.x*cell+"px";
+        el.style.top=a.y*cell+"px";
+        game.appendChild(el);
+    });
+
+    // Uss
+    snake.forEach((p,i)=>{
+        const el=document.createElement("div");
+        el.style.width=el.style.height=cell+"px";
+        el.style.left=p.x*cell+"px";
+        el.style.top=p.y*cell+"px";
+        if(i===0){
+            el.className="snake-head";
+            const leftEye=document.createElement("div"); leftEye.className="eye left"; leftEye.innerHTML='<div class="pupil"></div>';
+            const rightEye=document.createElement("div"); rightEye.className="eye right"; rightEye.innerHTML='<div class="pupil"></div>';
+            const smile=document.createElement("div"); smile.className="smile";
+            el.appendChild(leftEye); el.appendChild(rightEye); el.appendChild(smile);
+        } else el.className="snake-body";
+        game.appendChild(el);
+    });
+}
+
+function tick() {
+    const head={x:snake[0].x+dx, y:snake[0].y+dy};
+    if(head.x<0||head.x>=grid||head.y<0||head.y>=grid||snake.some(s=>s.x===head.x&&s.y===head.y)){
+        alert("Mäng läbi! Skoor: "+score);
+        if(score>best){ best=score; localStorage.setItem("bestscore",best); bestEl.textContent=best;}
+        clearInterval(interval); return;
+    }
+    snake.unshift(head);
+
+    let ate=false;
+    for(let i=0;i<apples.length;i++){
+        if(head.x===apples[i].x && head.y===apples[i].y){
+            score++; scoreEl.textContent=score;
+            apples[i]=newApple();
+            ate=true;
+            break;
+        }
+    }
+    if(!ate) snake.pop();
+
+    draw();
+}
+
+document.addEventListener("keydown", e=>{
+    if(e.key==="ArrowUp") changeDir("UP");
+    if(e.key==="ArrowDown") changeDir("DOWN");
+    if(e.key==="ArrowLeft") changeDir("LEFT");
+    if(e.key==="ArrowRight") changeDir("RIGHT");
+});
+
+function changeDir(d){
+    if(d==="UP" && dy===0){dx=0;dy=-1;}
+    if(d==="DOWN" && dy===0){dx=0;dy=1;}
+    if(d==="LEFT" && dx===0){dx=-1;dy=0;}
+    if(d==="RIGHT" && dx===0){dx=1;dy=0;}
+}
+</script>
+</body>
+</html>
